@@ -692,4 +692,56 @@ public interface ProductStockrepository extends JpaRepository<ProductStock, Long
     List<Object[]> getOpeningStock(
             @Param("username") String username,
             @Param("startDate") LocalDate startDate);
+
+            // Opening stock:
+    // All previous stored stock minus all previous sold stock.
+    @Query("""
+        SELECT
+            COALESCE(SUM(
+                CASE
+                    WHEN LOWER(p.status) = 'stored'
+                    THEN p.costPrice * p.productQty
+                    WHEN LOWER(p.status) = 'sold'
+                    THEN -(p.costPrice * p.productQty)
+                    ELSE 0
+                END
+            ), 0)
+        FROM ProductStock p
+        WHERE p.username = :username
+        AND p.date < :from
+    """)
+    Double getOpeningStockValue(
+            @Param("username") String username,
+            @Param("from") LocalDate from
+    );
+
+
+    // Purchases during the selected period.
+    @Query("""
+        SELECT COALESCE(SUM(p.costPrice * p.productQty), 0)
+        FROM ProductStock p
+        WHERE p.username = :username
+        AND LOWER(p.status) = 'stored'
+        AND p.date BETWEEN :from AND :to
+    """)
+    Double getPurchaseStockValue(
+            @Param("username") String username,
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to
+    );
+
+
+    // Cost value of stock sold during the selected period.
+    @Query("""
+        SELECT COALESCE(SUM(p.costPrice * p.productQty), 0)
+        FROM ProductStock p
+        WHERE p.username = :username
+        AND LOWER(p.status) = 'sold'
+        AND p.date BETWEEN :from AND :to
+    """)
+    Double getSoldStockCostValue(
+            @Param("username") String username,
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to
+    );
 }
