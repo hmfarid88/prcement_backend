@@ -465,28 +465,84 @@ public class ProductController {
         return ResponseEntity.status(HttpStatus.CREATED).body(savedName);
     }
 
+    // @PostMapping("/addAllProducts")
+    // public List<ProductStock> saveProducts(@RequestBody List<ProductStock>
+    // allItems) {
+    // for (ProductStock newItem : allItems) {
+    // Optional<ProductStock> latestProductStockOpt = productStockrepository
+    // .findTopByCategoryAndProductNameAndUsernameOrderByProductIdDesc(newItem.getCategory(),
+    // newItem.getProductName(), newItem.getUsername());
+    // if (latestProductStockOpt.isPresent()) {
+    // ProductStock latestProductStock = latestProductStockOpt.get();
+    // Double newTotalQty = latestProductStock.getRemainingQty() +
+    // newItem.getProductQty();
+    // Double totalValue = (latestProductStock.getRemainingQty() *
+    // latestProductStock.getCostPrice()) +
+    // (newItem.getProductQty() * newItem.getCostPrice());
+    // Double newCostPrice = totalValue / newTotalQty;
+    // newItem.setRemainingQty(latestProductStock.getRemainingQty() +
+    // newItem.getProductQty());
+    // newItem.setCostPrice(newCostPrice);
+
+    // } else {
+    // newItem.setRemainingQty(newItem.getProductQty());
+    // newItem.setCostPrice(newItem.getCostPrice());
+
+    // }
+    // productStockrepository.save(newItem);
+    // }
+    // return allItems;
+    // }
+
     @PostMapping("/addAllProducts")
-    public List<ProductStock> saveProducts(@RequestBody List<ProductStock> allItems) {
+    public List<ProductStock> saveProducts(
+            @RequestBody List<ProductStock> allItems) {
+
         for (ProductStock newItem : allItems) {
+
+            Double totalPurchasedQty = productStockrepository
+                    .getTotalPurchasedQty(
+                            newItem.getCategory(),
+                            newItem.getProductName(),
+                            newItem.getUsername());
+
+            Double totalSoldQty = productStockrepository
+                    .getTotalSoldQty(
+                            newItem.getCategory(),
+                            newItem.getProductName(),
+                            newItem.getUsername());
+
+            Double previousRemainingQty = totalPurchasedQty - totalSoldQty;
+
+            Double newTotalQty = previousRemainingQty + newItem.getProductQty();
+
             Optional<ProductStock> latestProductStockOpt = productStockrepository
-                    .findTopByCategoryAndProductNameAndUsernameOrderByProductIdDesc(newItem.getCategory(),
-                            newItem.getProductName(), newItem.getUsername());
+                    .findTopByCategoryAndProductNameAndUsernameOrderByProductIdDesc(
+                            newItem.getCategory(),
+                            newItem.getProductName(),
+                            newItem.getUsername());
+
             if (latestProductStockOpt.isPresent()) {
+
                 ProductStock latestProductStock = latestProductStockOpt.get();
-                Double newTotalQty = latestProductStock.getRemainingQty() + newItem.getProductQty();
-                Double totalValue = (latestProductStock.getRemainingQty() * latestProductStock.getCostPrice()) +
-                        (newItem.getProductQty() * newItem.getCostPrice());
+
+                Double totalValue = (previousRemainingQty * latestProductStock.getCostPrice())
+                        + (newItem.getProductQty() * newItem.getCostPrice());
+
                 Double newCostPrice = totalValue / newTotalQty;
-                newItem.setRemainingQty(latestProductStock.getRemainingQty() + newItem.getProductQty());
+
+                newItem.setRemainingQty(newTotalQty);
                 newItem.setCostPrice(newCostPrice);
 
             } else {
+
                 newItem.setRemainingQty(newItem.getProductQty());
-                newItem.setCostPrice(newItem.getCostPrice());
 
             }
+
             productStockrepository.save(newItem);
         }
+
         return allItems;
     }
 

@@ -150,6 +150,7 @@ public List<SupplierDetailsDTO> getDetailsBySupplierAndUsername(
                     startOfMonth,
                     "OPENING BALANCE",
                     0.0,
+                    0.0,
                     openingBalance,
                     0.0,
                     0.0,
@@ -212,6 +213,7 @@ public List<SupplierDetailsDTO> getDetailsBySupplierAndUsername(
             new SupplierDetailsDTO(
                     startDate,
                     "OPENING BALANCE",
+                    0.0,
                     0.0,
                     openingBalance,
                     0.0,

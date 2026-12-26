@@ -11,6 +11,7 @@ public class SupplierDetailsDTO {
     private LocalDate date;
     private String productName;
     private Double productQty;
+    private Double purchasePrice;
     private Double productValue;
     private Double payment;
     private Double commission;

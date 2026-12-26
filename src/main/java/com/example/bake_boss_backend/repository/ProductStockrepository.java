@@ -25,7 +25,6 @@ public interface ProductStockrepository extends JpaRepository<ProductStock, Long
     Optional<ProductStock> findTopByCategoryAndProductNameAndUsernameOrderByProductIdDesc(String category,
             String productName, String username);
 
-
     @Query("""
             SELECT COALESCE(SUM(
                 CASE
@@ -216,73 +215,83 @@ public interface ProductStockrepository extends JpaRepository<ProductStock, Long
 
     // solution without remaining_qty
     @Query(value = """
-            SELECT
-                ps.warehouse,
-                ps.category,
-                ps.product_name,
+                                    SELECT
+                                        ps.warehouse,
+                                        ps.category,
+                                        ps.product_name,
 
-                COALESCE(SUM(
-                    CASE
-                        WHEN ps.date < :date AND ps.status = 'stored'
-                            THEN ps.product_qty
-                        WHEN ps.date < :date AND ps.status = 'sold'
-                            THEN -ps.product_qty
-                        WHEN ps.date < :date AND ps.status = 'transfer-in'
-                            THEN ps.product_qty
-                        WHEN ps.date < :date AND ps.status = 'transfer-out'
-                            THEN -ps.product_qty
-                        ELSE 0
-                    END
-                ),0) AS previousQty,
+                                        COALESCE(SUM(
+                                            CASE
+                                                WHEN ps.date < :date AND ps.status = 'stored'
+                                                    THEN ps.product_qty
+                                                WHEN ps.date < :date AND ps.status = 'sold'
+                                                    THEN -ps.product_qty
+                                                WHEN ps.date < :date AND ps.status = 'transfer-in'
+                                                    THEN ps.product_qty
+                                                WHEN ps.date < :date AND ps.status = 'transfer-out'
+                                                    THEN -ps.product_qty
+                                                ELSE 0
+                                            END
+                                        ),0) AS previousQty,
 
-                COALESCE(SUM(
-                    CASE
-                        WHEN ps.date = :date
-                         AND ps.status = 'stored'
-                            THEN ps.product_qty
-                        ELSE 0
-                    END
-                ),0) AS todayEntryQty,
+                                        COALESCE(SUM(
+                                            CASE
+                                                WHEN ps.date = :date
+                                                 AND ps.status = 'stored'
+                                                    THEN ps.product_qty
+                                                ELSE 0
+                                            END
+                                        ),0) AS todayEntryQty,
 
-                COALESCE(SUM(
-                    CASE
-                        WHEN ps.date = :date
-                         AND ps.status = 'sold'
-                            THEN ps.product_qty
-                        ELSE 0
-                    END
-                ),0) AS todaySaleQty,
+                                        COALESCE(SUM(
+                                            CASE
+                                                WHEN ps.date = :date
+                                                 AND ps.status = 'sold'
+                                                    THEN ps.product_qty
+                                                ELSE 0
+                                            END
+                                        ),0) AS todaySaleQty,
 
-                COALESCE(SUM(
-                    CASE
-                        WHEN ps.date = :date
-                         AND ps.status = 'transfer-in'
-                            THEN ps.product_qty
-                        ELSE 0
-                    END
-                ),0) AS todayTransferInQty,
+                                        COALESCE(SUM(
+                                            CASE
+                                                WHEN ps.date = :date
+                                                 AND ps.status = 'transfer-in'
+                                                    THEN ps.product_qty
+                                                ELSE 0
+                                            END
+                                        ),0) AS todayTransferInQty,
 
-                COALESCE(SUM(
-                    CASE
-                        WHEN ps.date = :date
-                         AND ps.status = 'transfer-out'
-                            THEN ps.product_qty
-                        ELSE 0
-                    END
-                ),0) AS todayTransferOutQty,
+                                        COALESCE(SUM(
+                                            CASE
+                                                WHEN ps.date = :date
+                                                 AND ps.status = 'transfer-out'
+                                                    THEN ps.product_qty
+                                                ELSE 0
+                                            END
+                                        ),0) AS todayTransferOutQty,
 
-                COALESCE(MAX(ps.cost_price),0) AS costPrice
+                                        COALESCE((
+                SELECT ps2.cost_price
+                FROM product_stock ps2
+                WHERE ps2.username = ps.username
+                  AND ps2.warehouse = ps.warehouse
+                  AND ps2.category = ps.category
+                  AND ps2.product_name = ps.product_name
+                  AND ps2.cost_price IS NOT NULL
+                ORDER BY ps2.date DESC, ps2.product_id DESC
+                LIMIT 1
+            ), 0) AS costPrice
 
-            FROM product_stock ps
-            WHERE ps.username = :username
-            GROUP BY
-                ps.warehouse,
-                ps.category,
-                ps.product_name
-            ORDER BY
-                ps.category,
-                ps.product_name
-            """, nativeQuery = true)
+                                    FROM product_stock ps
+                                    WHERE ps.username = :username
+                                    GROUP BY
+                                        ps.warehouse,
+                                        ps.category,
+                                        ps.product_name
+                                    ORDER BY
+                                        ps.category,
+                                        ps.product_name
+                                    """, nativeQuery = true)
     List<Object[]> getWarehouseDailyStock(
             @Param("username") String username,
             @Param("date") LocalDate date);
@@ -448,13 +457,12 @@ public interface ProductStockrepository extends JpaRepository<ProductStock, Long
             String supplierName,
             LocalDate startOfMonth);
 
-    @Query("SELECT new com.example.bake_boss_backend.dto.SupplierDetailsDTO(ps.date, ps.productName, ps.productQty, ps.productQty*ps.purchasePrice, 0.0, 0.0, 'No') FROM ProductStock ps WHERE ps.username = :username AND ps.status='stored' AND ps.supplier = :supplierName  AND FUNCTION('YEAR', ps.date) = FUNCTION('YEAR', CURRENT_DATE) AND FUNCTION('MONTH', ps.date) = FUNCTION('MONTH', CURRENT_DATE)")
+    @Query("SELECT new com.example.bake_boss_backend.dto.SupplierDetailsDTO(ps.date, ps.productName, ps.productQty, COALESCE(ps.purchasePrice, 0), ps.productQty*ps.purchasePrice, 0.0, 0.0, 'No') FROM ProductStock ps WHERE ps.username = :username AND ps.status='stored' AND ps.supplier = :supplierName  AND FUNCTION('YEAR', ps.date) = FUNCTION('YEAR', CURRENT_DATE) AND FUNCTION('MONTH', ps.date) = FUNCTION('MONTH', CURRENT_DATE)")
     List<SupplierDetailsDTO> findProductDetailsByUsernameAndSupplierName(String username, String supplierName);
 
-    @Query("SELECT new com.example.bake_boss_backend.dto.SupplierDetailsDTO(ps.date, ps.productName, ps.productQty, ps.productQty*ps.purchasePrice, 0.0, 0.0, 'No') FROM ProductStock ps WHERE ps.username = :username AND ps.status='stored' AND ps.supplier = :supplierName  AND ps.date BETWEEN :startDate AND :endDate")
+    @Query("SELECT new com.example.bake_boss_backend.dto.SupplierDetailsDTO(ps.date, ps.productName, ps.productQty, COALESCE(ps.purchasePrice, 0), ps.productQty*ps.purchasePrice, 0.0, 0.0, 'No') FROM ProductStock ps WHERE ps.username = :username AND ps.status='stored' AND ps.supplier = :supplierName  AND ps.date BETWEEN :startDate AND :endDate")
     List<SupplierDetailsDTO> findDatewiseProductDetailsByUsernameAndSupplierName(String username,
-            String supplierName,
-            LocalDate startDate, LocalDate endDate);
+            String supplierName, LocalDate startDate, LocalDate endDate);
 
     @Query("SELECT new com.example.bake_boss_backend.dto.TransportDetailsDTO(ps.date, ps.truckNo, SUM(ps.productQty), SUM(ps.rent), 0.0) FROM ProductStock ps WHERE ps.username = :username AND ps.status='sold' AND ps.transport = :transport AND YEAR(ps.date) = :year AND MONTH(ps.date) = :month  GROUP BY ps.date, ps.truckNo")
     List<TransportDetailsDTO> findRentDetailsByUsernameAndSupplierName(String username, String transport, int year,
@@ -662,7 +670,8 @@ public interface ProductStockrepository extends JpaRepository<ProductStock, Long
                 AND ps.username = :username
                 AND ps.status = 'sold'
             """)
-    SingleRetailerBalanceDTO getRetailerBalance(@Param("retailer") String retailer, @Param("username") String username);
+    SingleRetailerBalanceDTO getRetailerBalance(@Param("retailer") String retailer,
+            @Param("username") String username);
 
     @Query("""
                 SELECT
@@ -693,55 +702,76 @@ public interface ProductStockrepository extends JpaRepository<ProductStock, Long
             @Param("username") String username,
             @Param("startDate") LocalDate startDate);
 
-            // Opening stock:
+    // Opening stock:
     // All previous stored stock minus all previous sold stock.
     @Query("""
-        SELECT
-            COALESCE(SUM(
-                CASE
-                    WHEN LOWER(p.status) = 'stored'
-                    THEN p.costPrice * p.productQty
-                    WHEN LOWER(p.status) = 'sold'
-                    THEN -(p.costPrice * p.productQty)
-                    ELSE 0
-                END
-            ), 0)
-        FROM ProductStock p
-        WHERE p.username = :username
-        AND p.date < :from
-    """)
+                SELECT
+                    COALESCE(SUM(
+                        CASE
+                            WHEN LOWER(p.status) = 'stored'
+                            THEN p.costPrice * p.productQty
+                            WHEN LOWER(p.status) = 'sold'
+                            THEN -(p.costPrice * p.productQty)
+                            ELSE 0
+                        END
+                    ), 0)
+                FROM ProductStock p
+                WHERE p.username = :username
+                AND p.date < :from
+            """)
     Double getOpeningStockValue(
             @Param("username") String username,
-            @Param("from") LocalDate from
-    );
-
+            @Param("from") LocalDate from);
 
     // Purchases during the selected period.
     @Query("""
-        SELECT COALESCE(SUM(p.costPrice * p.productQty), 0)
-        FROM ProductStock p
-        WHERE p.username = :username
-        AND LOWER(p.status) = 'stored'
-        AND p.date BETWEEN :from AND :to
-    """)
+                SELECT COALESCE(SUM(p.costPrice * p.productQty), 0)
+                FROM ProductStock p
+                WHERE p.username = :username
+                AND LOWER(p.status) = 'stored'
+                AND p.date BETWEEN :from AND :to
+            """)
     Double getPurchaseStockValue(
             @Param("username") String username,
             @Param("from") LocalDate from,
-            @Param("to") LocalDate to
-    );
-
+            @Param("to") LocalDate to);
 
     // Cost value of stock sold during the selected period.
     @Query("""
-        SELECT COALESCE(SUM(p.costPrice * p.productQty), 0)
-        FROM ProductStock p
-        WHERE p.username = :username
-        AND LOWER(p.status) = 'sold'
-        AND p.date BETWEEN :from AND :to
-    """)
+                SELECT COALESCE(SUM(p.costPrice * p.productQty), 0)
+                FROM ProductStock p
+                WHERE p.username = :username
+                AND LOWER(p.status) = 'sold'
+                AND p.date BETWEEN :from AND :to
+            """)
     Double getSoldStockCostValue(
             @Param("username") String username,
             @Param("from") LocalDate from,
-            @Param("to") LocalDate to
-    );
+            @Param("to") LocalDate to);
+
+    @Query("""
+                SELECT COALESCE(SUM(ps.productQty), 0)
+                FROM ProductStock ps
+                WHERE ps.status = 'stored'
+                AND ps.category = :category
+                AND ps.productName = :productName
+                AND ps.username = :username
+            """)
+    Double getTotalPurchasedQty(
+            @Param("category") String category,
+            @Param("productName") String productName,
+            @Param("username") String username);
+
+    @Query("""
+                SELECT COALESCE(SUM(ss.productQty), 0)
+                FROM ProductStock ss
+                WHERE ss.status = 'sold'
+                AND ss.category = :category
+                AND ss.productName = :productName
+                AND ss.username = :username
+            """)
+    Double getTotalSoldQty(
+            @Param("category") String category,
+            @Param("productName") String productName,
+            @Param("username") String username);
 }

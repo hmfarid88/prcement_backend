@@ -39,10 +39,10 @@ public interface SupplierPaymentRepository extends JpaRepository<SupplierPayment
             String supplierName,
             LocalDate startOfMonth);
 
-    @Query("SELECT new com.example.bake_boss_backend.dto.SupplierDetailsDTO(rp.date, rp.note, 0.0, 0.0, rp.amount, 0.0, 'No') FROM SupplierPayment rp WHERE rp.username = :username AND  rp.supplierName = :supplierName AND FUNCTION('YEAR', rp.date) = FUNCTION('YEAR', CURRENT_DATE) AND FUNCTION('MONTH', rp.date) = FUNCTION('MONTH', CURRENT_DATE)")
+    @Query("SELECT new com.example.bake_boss_backend.dto.SupplierDetailsDTO(rp.date, rp.note, 0.0, 0.0, 0.0, rp.amount, 0.0, 'No') FROM SupplierPayment rp WHERE rp.username = :username AND  rp.supplierName = :supplierName AND FUNCTION('YEAR', rp.date) = FUNCTION('YEAR', CURRENT_DATE) AND FUNCTION('MONTH', rp.date) = FUNCTION('MONTH', CURRENT_DATE)")
     List<SupplierDetailsDTO> findPaymentDetailsByUsernameAndSupplierName(String username, String supplierName);
 
-    @Query("SELECT new com.example.bake_boss_backend.dto.SupplierDetailsDTO(rp.date, rp.note, 0.0, 0.0, rp.amount, 0.0, 'No') FROM SupplierPayment rp WHERE rp.username = :username AND  rp.supplierName = :supplierName AND rp.date BETWEEN :startDate AND :endDate")
+    @Query("SELECT new com.example.bake_boss_backend.dto.SupplierDetailsDTO(rp.date, rp.note, 0.0, 0.0, 0.0, rp.amount, 0.0, 'No') FROM SupplierPayment rp WHERE rp.username = :username AND  rp.supplierName = :supplierName AND rp.date BETWEEN :startDate AND :endDate")
     List<SupplierDetailsDTO> findDatewisePaymentDetailsByUsernameAndSupplierName(String username, String supplierName, LocalDate startDate, LocalDate endDate);
    
     @Query("""
